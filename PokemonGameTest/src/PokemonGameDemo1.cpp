@@ -1,41 +1,29 @@
 #include "PokemonGameDemo1.h"
 
+// assets
+#include "AssetManager.h"
 #include "Shader.h"
-#include "Camera.h"
 #include "Model.h"
 
-#include "SDLManager.h"
-
-#include "AssetManager.h"
-
-#include "Renderer.h"
-
+// ecs
 #include "Entity.h"
 #include "EntityComponentSystem.h"
 
-#include "Skybox.h"
-
-#include "Framebuffer.h"
-
-#include "DeltaTime.h"
-
+// systems
 #include "system_RenderEntities.h"
-
-// testing new systems for movement
 #include "system_player_inputDetection.h"
 #include "system_player_moveTilePosition.h"
 #include "system_player_moveRenderPosition.h"
 #include "system_player_playAnimation.h"
 
+// components 
 #include "component_Model.h"
 #include "component_Transform.h"
-
-// testing new components for movement
 #include "component_player_currentState.h"
 #include "component_tilemapPosition.h"
 #include "component_player_animations.h"
 
-// world stuff
+// world
 #include "Tile.h"
 #include "Warp.h"
 #include "Slope.h"
@@ -43,12 +31,18 @@
 #include "GameMap.h"
 #include "GameWorld.h"
 
+// other engine features
+#include "SDLManager.h"
+#include "Camera.h"
+#include "Renderer.h"
+#include "Framebuffer.h"
+#include "DeltaTime.h"
+
 #include <memory>
 #include <vector>
 #include <string>
 #include <cmath>
 #include <chrono>
-#include <iostream>
 
 #include <glm/glm.hpp>
 #include <glm/gtc/quaternion.hpp>
@@ -62,7 +56,7 @@ PokemonGameDemo1::PokemonGameDemo1()
     playerSpawnPosZ = 2;
     playerSpawnPosY = 0.0f;
 
-    playerScale = 1.8f;
+    playerScale = 1.8f; // in world scale
 
     // window settings
     windowWidth = 1440; // keep 4x3 to match render w/h
@@ -75,12 +69,13 @@ PokemonGameDemo1::PokemonGameDemo1()
     sdlManager.GetWindow().SetTitle("Movement and Rendering Test");
     sdlManager.GetWindow().SetIcon("assets/Textures/Icon.png");
 
-    camera.UpdateProjectionMatrix(45.0f, static_cast<float>(renderWidth), static_cast<float>(renderHeight));
-    
+    float cameraFOV = 45.0f;
+    camera.UpdateProjectionMatrix(cameraFOV, static_cast<float>(renderWidth), static_cast<float>(renderHeight));
+    SetCameraPos(cameraFOV);
+
     SetupMap();
     PlaceMapModels();
     InitECS();
-    SetCameraPos();
 }
 
 void PokemonGameDemo1::RunDemo()
@@ -151,16 +146,16 @@ void PokemonGameDemo1::SetupMap()
     std::shared_ptr<Texture> tileTexture = aManager.LoadTexture("assets/Textures/PokeTiles.png", false);
 
     // create map 1
-    int tileXSize = 200;
-    int tileZSize = 65;
+    int map1TileXSize = 200;
+    int map1TileZSize = 65;
 
-    GameMap* gameMap = world.CreateGameMap("Exterior1", tileXSize, tileZSize, tileTexture, "assets/WorldFiles/GameWorldExample.txt");
+    GameMap* gameMap = world.CreateGameMap("Exterior1", map1TileXSize, map1TileZSize, tileTexture, "assets/WorldFiles/GameWorldExample.txt");
 
     // create map 2
-    int tileXSize2 = 7;
-    int tileZSize2 = 9;
+    int map2TileXSize = 7;
+    int map2TileZSize = 9;
 
-    GameMap* gameMapInterior = world.CreateGameMap("Interior1", tileXSize2, tileZSize2, tileTexture, "assets/WorldFiles/InteriorExample.txt");
+    GameMap* gameMapInterior = world.CreateGameMap("Interior1", map2TileXSize, map2TileZSize, tileTexture, "assets/WorldFiles/InteriorExample.txt");
 
     // create warp
     WarpDestination map1Destination = { gameMap, 27, 40 };
@@ -168,9 +163,9 @@ void PokemonGameDemo1::SetupMap()
 
     
     Warp map1map2Warp = { {map2Destination, map1Destination} }; // spawn in interior (map 2)
-    world.SetCurrentMap("Interior1");
-
+   
     world.AddWarp(map1map2Warp);
+    world.SetCurrentMap("Interior1");
 
     gameMap->GetTilemap().SetWarp(27, 40, false, 0);
     gameMapInterior->GetTilemap().SetWarp(2, 8, false, 0);
@@ -185,6 +180,7 @@ void PokemonGameDemo1::InitECS()
     std::shared_ptr<Shader> testSpriteShader = aManager.LoadShader("SpriteShader", "assets/shaders/spriteVertex.vs", "assets/shaders/spriteFragment.fs");
     std::shared_ptr<Model> testSpriteModel = aManager.LoadModel("SpriteModel", Model::CreateQuad(testSpriteTexture));
 
+    // register components
     ecs.RegisterComponent<component_Model>();
     ecs.RegisterComponent<component_Transform>();
 
@@ -246,7 +242,7 @@ void PokemonGameDemo1::InitECS()
 
 
     // create player entity
-    Entity playerEntity = ecs.CreateEntity(); // 0
+    Entity playerEntity = ecs.CreateEntity();
 
     component_Model playerModelData = component_Model{ testSpriteModel, testSpriteShader };
     ecs.AddComponent<component_Model>(playerEntity, playerModelData);
@@ -264,16 +260,14 @@ void PokemonGameDemo1::InitECS()
     ecs.AddComponent<component_player_animations>(playerEntity, playerAnimationData);
 }
 
-void PokemonGameDemo1::SetCameraPos()
+void PokemonGameDemo1::SetCameraPos(float cameraFOV)
 {
     // camera needs to stay:
     //  - centered on the billboard looking down at 45 degrees
     //  - at a distance where the sprite exactly 32x32 pixels in the window
 
     float cameraAngle = 45.0f; // amount camera is angled down at player
-    float cameraFOV = 45.0f;
 
-    playerScale = 1.8f; // in world coords
     float spriteSize = 32.0f; // in pixels
 
     // finds the distance at which the sprite is exactly 32x32 pixels in the window

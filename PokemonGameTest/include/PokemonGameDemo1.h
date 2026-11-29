@@ -17,7 +17,7 @@ private:
 	void InitECS();
 	void PlaceMapModels();
 	void RunRenderLoop();
-	void SetCameraPos();
+	void SetCameraPos(float cameraFOV);
 
 	SDLManager sdlManager;
 	Camera camera;
