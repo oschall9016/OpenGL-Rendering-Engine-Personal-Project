@@ -184,7 +184,7 @@
       <LanguageStandard>stdcpp20</LanguageStandard>
       <PrecompiledHeader>NotUsing</PrecompiledHeader>
       <PrecompiledHeaderFile>pch.h</PrecompiledHeaderFile>
-      <AdditionalIncludeDirectories>C:\Users\skygu\Documents\Dev Stuff\PokemonGame\RenderingEngineLibrary\include;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\RenderingEngineLibrary\include\assets;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\RenderingEngineLibrary\include\ecs;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\RenderingEngineLibrary\include\ecs\components;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\RenderingEngineLibrary\include\ecs\systems;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\RenderingEngineLibrary\include\sdl;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)RenderingEngineLibrary\include;$(SolutionDir)RenderingEngineLibrary\include\assets;$(SolutionDir)RenderingEngineLibrary\include\ecs;$(SolutionDir)RenderingEngineLibrary\include\ecs\components;$(SolutionDir)RenderingEngineLibrary\include\ecs\systems;$(SolutionDir)RenderingEngineLibrary\include\sdl;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>
