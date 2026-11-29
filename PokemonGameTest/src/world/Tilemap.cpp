@@ -42,17 +42,23 @@ Tile* Tilemap::GetTile(int x, int z)
 	return &mapTiles[tileIndex];
 }
 
-// TODO: removal of slope
 void Tilemap::SetSlope(int x, int z, bool removeSlope, Rotate_Direction direction)
 {
 	int tileIndex = (z * mapXSize) + x;
 	Tile& tile = mapTiles[tileIndex];
 
-	tile.signature |= Tile_Type::SLOPE;
-
-	slopes.insert({ tileIndex, Slope{ direction } });
-
-	heightMap[tileIndex] += 0.5f;
+	if (removeSlope)
+	{
+		tile.signature &= ~Tile_Type::SLOPE;
+		slopes.erase(tileIndex);
+		heightMap[tileIndex] -= 0.5f;
+	}
+	else
+	{
+		tile.signature |= Tile_Type::SLOPE;
+		slopes.insert({ tileIndex, Slope{ direction } });
+		heightMap[tileIndex] += 0.5f;
+	}
 }
 
 void Tilemap::SetCollider(int x, int z, bool removeCollider)

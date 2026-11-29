@@ -262,6 +262,8 @@ void GameMap::SetTileHeight(int x, int z, float height)
 	}
 }
 
+// TODO: no way to remove slopes visually
+// probably going to get rid of slopes in general
 void GameMap::SetSlope(int x, int z, bool removeSlope, Rotate_Direction direction)
 {
 	// update tile logic
