@@ -71,8 +71,8 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <IncludePath>C:\lib_stuff\include;$(IncludePath)</IncludePath>
-    <LibraryPath>C:\lib_stuff\libs;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(SolutionDir)External\include;$(IncludePath)</IncludePath>
+    <LibraryPath>$(SolutionDir)External\libs;$(LibraryPath)</LibraryPath>
     <OutDir>$(ProjectDir)$(Platform)\$(Configuration)\</OutDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
