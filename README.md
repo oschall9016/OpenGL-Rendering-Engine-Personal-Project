@@ -18,7 +18,7 @@ I created this project to practice and experiment with C++ and 3D graphics/rende
 - C++20
   
 ## Setup
-- `git clone https://github.com/oschall9016/OpenGL-Rendering-Engine-Personal-Project.git`
+- `git clone -b Map_And_Movement_Showcase https://github.com/oschall9016/OpenGL-Rendering-Engine-Personal-Project.git`
 -	Open PokemonGame.slnx in Visual Studio
 -	Set solution configuration to Debug
 -	Set solution platform to x64
