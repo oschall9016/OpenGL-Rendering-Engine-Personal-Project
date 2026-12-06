@@ -71,8 +71,8 @@
   </ImportGroup>
   <PropertyGroup Label="UserMacros" />
   <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Debug|x64'">
-    <IncludePath>C:\lib_stuff\include;$(IncludePath)</IncludePath>
-    <LibraryPath>C:\lib_stuff\libs;$(LibraryPath)</LibraryPath>
+    <IncludePath>$(SolutionDir)External\include;$(IncludePath)</IncludePath>
+    <LibraryPath>$(SolutionDir)External\libs;$(LibraryPath)</LibraryPath>
     <OutDir>$(ProjectDir)$(Platform)\$(Configuration)\</OutDir>
   </PropertyGroup>
   <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Debug|Win32'">
@@ -116,7 +116,7 @@
       <PreprocessorDefinitions>_DEBUG;_CONSOLE;%(PreprocessorDefinitions)</PreprocessorDefinitions>
       <ConformanceMode>true</ConformanceMode>
       <LanguageStandard>stdcpp20</LanguageStandard>
-      <AdditionalIncludeDirectories>C:\Users\skygu\Documents\Dev Stuff\PokemonGame\RenderingEngineLibrary\include;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\PokemonGameTest\include;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\PokemonGameTest\include\components;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\PokemonGameTest\include\systems;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\PokemonGameTest\include\animations;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\RenderingEngineLibrary\include\assets;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\RenderingEngineLibrary\include\ecs;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\PokemonGameTest\include\world;C:\Users\skygu\Documents\Dev Stuff\PokemonGame\RenderingEngineLibrary\include\sdl;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <AdditionalIncludeDirectories>$(SolutionDir)RenderingEngineLibrary\include;$(SolutionDir)PokemonGameTest\include;$(SolutionDir)PokemonGameTest\include\components;$(SolutionDir)PokemonGameTest\include\systems;$(SolutionDir)PokemonGameTest\include\animations;$(SolutionDir)RenderingEngineLibrary\include\assets;$(SolutionDir)RenderingEngineLibrary\include\ecs;$(SolutionDir)PokemonGameTest\include\world;$(SolutionDir)RenderingEngineLibrary\include\sdl;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
     </ClCompile>
     <Link>
       <SubSystem>Console</SubSystem>

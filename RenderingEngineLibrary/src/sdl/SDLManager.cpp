@@ -5,7 +5,11 @@
 
 #include <SDL2/SDL.h>
 
-SDLManager::SDLManager(int width, int height, const char* title) : window(width, height, title), input() {}
+#include <string>
+
+SDLManager::SDLManager(int width, int height, std::string title) : window(width, height, title) {}
+
+SDLManager::SDLManager() {}
 
 void SDLManager::ManageEvents()
 {
@@ -26,4 +30,14 @@ void SDLManager::ManageEvents()
 			break;
 		}
 	}
+}
+
+SDLWindow& SDLManager::GetWindow()
+{
+	return window;
+}
+
+SDLInput& SDLManager::GetInput()
+{
+	return input;
 }

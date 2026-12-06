@@ -1,279 +1,118 @@
 #include "PokemonGameDemo1.h"
 
+// assets
+#include "AssetManager.h"
 #include "Shader.h"
-#include "Camera.h"
 #include "Model.h"
 
-#include "SDLManager.h"
-
-#include "AssetManager.h"
-
-#include "Renderer.h"
-
+// ecs
 #include "Entity.h"
 #include "EntityComponentSystem.h"
 
-#include "Skybox.h"
-
-#include "Framebuffer.h"
-
-#include "DeltaTime.h"
-
+// systems
 #include "system_RenderEntities.h"
-
-// testing new systems for movement
 #include "system_player_inputDetection.h"
 #include "system_player_moveTilePosition.h"
 #include "system_player_moveRenderPosition.h"
 #include "system_player_playAnimation.h"
 
+// components 
 #include "component_Model.h"
 #include "component_Transform.h"
-
-// testing new components for movement
 #include "component_player_currentState.h"
 #include "component_tilemapPosition.h"
 #include "component_player_animations.h"
 
-// world stuff
+// world
 #include "Tile.h"
+#include "Warp.h"
 #include "Slope.h"
 #include "Tilemap.h"
 #include "GameMap.h"
 #include "GameWorld.h"
+
+// other engine features
+#include "SDLManager.h"
+#include "Camera.h"
+#include "Renderer.h"
+#include "Framebuffer.h"
+#include "DeltaTime.h"
 
 #include <memory>
 #include <vector>
 #include <string>
 #include <cmath>
 #include <chrono>
-#include <iostream>
 
 #include <glm/glm.hpp>
+#include <glm/gtc/quaternion.hpp>
 
 PokemonGameDemo1::PokemonGameDemo1()
 {
     /////////////////////// Initialization /////////////////////////
-    
-    int windowWidth = 1920;
-    int windowHeight = 1080;
 
-    int renderWidth = 640; // 480 640
-    int renderHeight = 360; // 270 360
+    // player settings
+    playerSpawnPosX = 2;
+    playerSpawnPosZ = 2;
+    playerSpawnPosY = 0.0f;
 
-    SDLManager sdlManager(windowWidth, windowHeight, "Cool Window");
+    playerScale = 1.8f; // in world scale
 
-    //SDLWindow window(windowWidth, windowHeight, "Cool Window");
+    // window settings
+    windowWidth = 1440; // keep 4x3 to match render w/h
+    windowHeight = 1080;
 
-    Camera camera;
-    camera.UpdateProjectionMatrix(45.0f, (float)renderWidth, (float)renderHeight);
+    renderWidth = 400; // 256 <- ds resolution, feels a little too zoomed in
+    renderHeight = 300; // 192
 
-    // center the player sprite
-    
-    float cameraAngle = 45.0f; // amount camera is angled down at player
-    float cameraFOV = 45.0f; // TODO: make FOV a member of camera for easier changing e.g. change the UpdateProjectionMatrix function
+    sdlManager.GetWindow().SetSize(windowWidth, windowHeight);
+    sdlManager.GetWindow().SetTitle("Movement and Rendering Test");
+    sdlManager.GetWindow().SetIcon("assets/Textures/Icon.png");
 
-    float billboardSize = 1.8f; // in world coords
-    float spriteSize = 32.0f; // in pixels
+    float cameraFOV = 45.0f;
+    camera.UpdateProjectionMatrix(cameraFOV, static_cast<float>(renderWidth), static_cast<float>(renderHeight));
+    SetCameraPos(cameraFOV);
 
-    // finds the distance at which the sprite is exactly 32x32 pixels in the window
-    float screenScale = billboardSize * ((float)renderHeight / spriteSize);
-    float cameraDistance = (screenScale / 2.0f) / std::tan(glm::radians(cameraFOV / 2.0f));
+    SetupMap();
+    PlaceMapModels();
+    InitECS();
+}
 
-    // centers the camera on the player sprite
-    float yOffset = std::sin(glm::radians(90.0f - cameraAngle)) * cameraDistance;
-    float zOffset = std::cos(glm::radians(90.0f - cameraAngle)) * cameraDistance;
-    
-    camera.SetPosition(0.0f, yOffset, zOffset);
-    camera.SetPitchAngle(-cameraAngle);
-    
-    //
+void PokemonGameDemo1::RunDemo()
+{
+    RunRenderLoop();
+}
 
-    DeltaTime dt;
-    AssetManager aManager;
-    Renderer renderer;
-    EntityComponentSystem ecs;
-
-    
-    /////////////////////// Asset Loading //////////////////////////
-    
-    std::shared_ptr<Shader> basicShader = aManager.LoadShader("BackpackShader", "assets/shaders/BasicBackpackVertex.vs", "assets/shaders/BasicBackpackFragment.fs");
-
-    //std::shared_ptr<Model> backpackModel = aManager.LoadModel("assets/models/testmodel2/Test Model.obj"); //"assets/models/backpack/backpack.obj"
-    //std::shared_ptr<Model> backpackModel = aManager.LoadModel("assets/models/backpack/backpack.obj");   
-
-    std::shared_ptr<Texture> testSpriteTexture = aManager.LoadTexture("assets/sprites/HeroSpriteTestOneRow.png", true);
-    std::shared_ptr<Texture> otherSpriteTexture = aManager.LoadTexture("assets/sprites/Sprite-0001.png", true);
-    std::shared_ptr<Shader> testSpriteShader = aManager.LoadShader("SpriteShader", "assets/shaders/spriteVertex.vs", "assets/shaders/spriteFragment.fs");
-    std::shared_ptr<Model> testSpriteModel = aManager.LoadModel("SpriteModel", Model::CreateQuad(testSpriteTexture));
-    std::shared_ptr<Model> otherSpriteModel = aManager.LoadModel("OtherModel", Model::CreateQuad(otherSpriteTexture));
-
-    std::shared_ptr<Model> cubeModel = aManager.LoadModel("CubeModel", Model::CreateEmptyCube());
-
+void PokemonGameDemo1::RunRenderLoop()
+{
+    // create framebuffer
     std::shared_ptr<Shader> framebufferShader = aManager.LoadShader("FramebufferShader", "assets/shaders/FramebufferVertex.vs", "assets/shaders/FramebufferFragment.fs");
-
-    std::shared_ptr<Shader> skyboxShader = aManager.LoadShader("SkyBoxShader", "assets/shaders/SkyboxVertex.vs", "assets/shaders/SkyboxFragment.fs");
-    std::vector<std::string> faces
-    {
-        "assets/Textures/skybox/right.jpg",
-        "assets/Textures/skybox/left.jpg",
-        "assets/Textures/skybox/top.jpg",
-        "assets/Textures/skybox/bottom.jpg",
-        "assets/Textures/skybox/front.jpg",
-        "assets/Textures/skybox/back.jpg"
-    };
-    std::shared_ptr<Texture> skyboxTexture = aManager.LoadCubeMapTexture("/assets/Textures/skybox", faces, false);
-
-    //std::shared_ptr<Shader> worldShader = aManager.LoadShader("WorldShader", "assets/shaders/BasicVertex.vs", "assets/shaders/BasicFragment.fs");
-    std::shared_ptr<Shader> worldShader = aManager.LoadShader("WorldShader", "assets/shaders/v_tile.vs", "assets/shaders/f_tile.fs");
-    std::shared_ptr<Shader> defaultShader = aManager.LoadShader("DefaultShader", "assets/shaders/v_default.vs", "assets/shaders/f_default.fs");
-
-    std::shared_ptr<Texture> tileTexture = aManager.LoadTexture("assets/Textures/PokeTiles.png", false);
-
-    std::shared_ptr<Model> testTreeModel = aManager.LoadModel("assets/models/PokemonTree1/PokemonTree1.obj", true);
-    
-    /////////////////////// GameMap Setup //////////////////////////
-
-    float tileRows = 10; // upper limit 3800 x 3800, ~14,440,000 tiles
-    float tileCols = 10;
-
-    Tilemap tilemap(tileRows, tileCols);
-    GameMap gameMap(tilemap, tileTexture, "assets/WorldFiles/GameWorldExample.txt");
-
-    WarpDestination map1Destination = { &gameMap, 9, 0 };
-
-    component_Transform treeTransformData = { .position{3.0f, 1.1f, 3.0f} , .scale{0.1f} };
-    gameMap.AddMapModel(testTreeModel, treeTransformData);
-
-    component_Transform treeTransformData2 = { .position{6.0f, 1.1f, 6.0f} , .scale{0.1f} };
-    gameMap.AddMapModel(testTreeModel, treeTransformData2);
-
-
-    //
-
-    float tileRows2 = 5;
-    float tileCols2 = 5;
-
-    Tilemap tilemap2(tileRows2, tileCols2);
-    GameMap gameMap2(tilemap2, tileTexture);
-
-    WarpDestination map2Destination = { &gameMap2, 4, 0 };
-
-    tilemap2.SetTileSignature(4, 0, Tile_Type::WARP, 0);
-
-    //
-
-    Warp map1map2Warp = { {map1Destination,map2Destination} };
-
-    tilemap.mapWarps.push_back(&map1map2Warp);
-    tilemap2.mapWarps.push_back(&map1map2Warp);
-
-    GameWorld world;
-
-    world.gameMaps.push_back(&gameMap);
-    world.gameMaps.push_back(&gameMap2);
-
-    world.currentMap = world.gameMaps[0];
-
-    /////////////////////// ECS Setup //////////////////////////////
-
-    ecs.RegisterComponent<component_Model>();
-    ecs.RegisterComponent<component_Transform>();
-
-    ecs.RegisterComponent<component_player_currentState>();
-    ecs.RegisterComponent<component_tilemapPosition>();
-    ecs.RegisterComponent<component_player_animations>();
-
-
-
-    // register render system
-    auto entityRenderSystem = std::make_shared<system_RenderEntities>(renderer, ecs, camera);
-    ecs.RegisterSystem
-        <
-            system_RenderEntities, 
-            component_Model,
-            component_Transform
-        >
-        (entityRenderSystem);
-
-    // register new input detection
-    auto playerInputReadingSystem = std::make_shared<system_player_inputDetection>(ecs, sdlManager.input);
-    ecs.RegisterSystem
-        <
-            system_player_inputDetection,
-            component_player_currentState
-        >
-        (playerInputReadingSystem);
-
-    // register new tile moving system
-    auto playerTileMovementSystem = std::make_shared<system_player_moveTilePosition>(ecs);
-    ecs.RegisterSystem
-        <
-            system_player_moveTilePosition,
-            component_tilemapPosition,
-            component_player_currentState
-            
-        >
-        (playerTileMovementSystem);
-
-    // register new billboard/camera moving system
-    auto playerRenderMovementSystem = std::make_shared<system_player_moveRenderPosition>(ecs);
-    ecs.RegisterSystem
-        <
-            system_player_moveRenderPosition,
-            component_player_currentState,
-            component_tilemapPosition,
-            component_Transform
-        >
-        (playerRenderMovementSystem);
-
-    auto playerAnimationSystem = std::make_shared<system_player_playAnimation>(ecs);
-    ecs.RegisterSystem
-        <
-            system_player_playAnimation,
-            component_player_currentState,
-            component_Model,
-            component_player_animations
-        >
-        (playerAnimationSystem);
-
-
-    // create player entity
-    Entity playerEntity = ecs.CreateEntity(); // 0
-
-    component_Model playerModelData = component_Model{ testSpriteModel, testSpriteShader };
-    ecs.AddComponent<component_Model>(playerEntity, playerModelData);
-
-    component_Transform playerTransformData = { .scale{1.8f} };
-    ecs.AddComponent<component_Transform>(playerEntity, playerTransformData);
-
-    component_player_currentState playerStateData; // use defaults
-    ecs.AddComponent<component_player_currentState>(playerEntity, playerStateData);
-
-    component_tilemapPosition playerTileData = {0.0f, 0.0f, &gameMap.GetTilemap(),&world};
-    ecs.AddComponent<component_tilemapPosition>(playerEntity, playerTileData);
-
-    component_player_animations playerAnimationData; // use defaults
-    ecs.AddComponent<component_player_animations>(playerEntity, playerAnimationData);
-
-    /////////////////////// Other Features ///////////////////////////
-    
     Framebuffer pixelFramebuffer(renderWidth, renderHeight);
-    Skybox skybox(skyboxTexture);
+
+    // fetch systems
+    auto entityRenderSystem = ecs.GetSystem<system_RenderEntities>();
+
+    auto playerInputReadingSystem = ecs.GetSystem<system_player_inputDetection>();
+    auto playerTileMovementSystem = ecs.GetSystem<system_player_moveTilePosition>();
+    auto playerRenderMovementSystem = ecs.GetSystem<system_player_moveRenderPosition>();
+    auto playerAnimationSystem = ecs.GetSystem<system_player_playAnimation>();
 
     /////////////////////// Main Game Loop ///////////////////////////
-
     bool gameRunning = true;
-
     while (gameRunning)
     {
+        if (sdlManager.GetInput().isKeyHeld(SDL_SCANCODE_ESCAPE))
+        {
+            gameRunning = false;
+        }
+
         //// Game Logic
 
         dt.Update();
 
         sdlManager.ManageEvents();
 
-        // update player
+        // update player info
         playerInputReadingSystem->Update(dt.Get());
         playerTileMovementSystem->Update(dt.Get());
         playerRenderMovementSystem->Update(dt.Get(), camera);
@@ -281,23 +120,360 @@ PokemonGameDemo1::PokemonGameDemo1()
 
         //// Render Frame
 
-        pixelFramebuffer.Bind(); //
+        pixelFramebuffer.Bind(); // do all rendering with the framebuffer bound
 
         renderer.Clear();
 
-        world.currentMap->DrawGameMap(renderer, camera);
-   
-        entityRenderSystem->RenderEntities();
+        world.GetCurrentMap()->DrawGameMap(renderer, camera);
 
-        renderer.RenderSkybox(skybox, *skyboxShader, camera);
+        entityRenderSystem->RenderEntities();
 
         pixelFramebuffer.Unbind(windowWidth, windowHeight); //
 
         renderer.RenderFramebufferQuad(pixelFramebuffer, *framebufferShader);
 
+        // uncomment these and comment out the player systems to enable free cam
         //camera.ProcessInput(sdlManager.input, dt.Get());
         //camera.ProcessMouse(sdlManager.input.getMouseX(), sdlManager.input.getMouseY());
 
-        sdlManager.window.SwapBuffers();
+        sdlManager.GetWindow().SwapBuffers();
     }
+}
+
+void PokemonGameDemo1::SetupMap()
+{
+    // load asset
+    std::shared_ptr<Texture> tileTexture = aManager.LoadTexture("assets/Textures/PokeTiles.png", false);
+
+    // create map 1
+    int map1TileXSize = 200;
+    int map1TileZSize = 65;
+
+    GameMap* gameMap = world.CreateGameMap("Exterior1", map1TileXSize, map1TileZSize, tileTexture, "assets/WorldFiles/GameWorldExample.txt");
+
+    // create map 2
+    int map2TileXSize = 7;
+    int map2TileZSize = 9;
+
+    GameMap* gameMapInterior = world.CreateGameMap("Interior1", map2TileXSize, map2TileZSize, tileTexture, "assets/WorldFiles/InteriorExample.txt");
+
+    // create warp
+    WarpDestination map1Destination = { gameMap, 27, 40 };
+    WarpDestination map2Destination = { gameMapInterior, 3, 8, Exit_Direction::UP };
+
+    
+    Warp map1map2Warp = { {map2Destination, map1Destination} }; // spawn in interior (map 2)
+   
+    world.AddWarp(map1map2Warp);
+    world.SetCurrentMap("Interior1");
+
+    gameMap->GetTilemap().SetWarp(27, 40, false, 0);
+    gameMapInterior->GetTilemap().SetWarp(2, 8, false, 0);
+    gameMapInterior->GetTilemap().SetWarp(3, 8, false, 0);
+    gameMapInterior->GetTilemap().SetWarp(4, 8, false, 0);
+}
+
+void PokemonGameDemo1::InitECS()
+{
+    // load assets
+    std::shared_ptr<Texture> testSpriteTexture = aManager.LoadTexture("assets/sprites/PlayerSprite.png", true);
+    std::shared_ptr<Shader> testSpriteShader = aManager.LoadShader("SpriteShader", "assets/shaders/spriteVertex.vs", "assets/shaders/spriteFragment.fs");
+    std::shared_ptr<Model> testSpriteModel = aManager.LoadModel("SpriteModel", Model::CreateQuad(testSpriteTexture));
+
+    // register components
+    ecs.RegisterComponent<component_Model>();
+    ecs.RegisterComponent<component_Transform>();
+
+    ecs.RegisterComponent<component_player_currentState>();
+    ecs.RegisterComponent<component_tilemapPosition>();
+    ecs.RegisterComponent<component_player_animations>();
+
+    // register render system
+    auto entityRenderSystem = std::make_shared<system_RenderEntities>(renderer, ecs, camera);
+    ecs.RegisterSystem
+        <
+        system_RenderEntities,
+        component_Model,
+        component_Transform
+        >
+        (entityRenderSystem);
+
+    // register input detection
+    auto playerInputReadingSystem = std::make_shared<system_player_inputDetection>(ecs, sdlManager.GetInput());
+    ecs.RegisterSystem
+        <
+        system_player_inputDetection,
+        component_player_currentState
+        >
+        (playerInputReadingSystem);
+
+    // register tile moving system
+    auto playerTileMovementSystem = std::make_shared<system_player_moveTilePosition>(ecs);
+    ecs.RegisterSystem
+        <
+        system_player_moveTilePosition,
+        component_tilemapPosition,
+        component_player_currentState
+
+        >
+        (playerTileMovementSystem);
+
+    // register billboard/camera moving system
+    auto playerRenderMovementSystem = std::make_shared<system_player_moveRenderPosition>(ecs);
+    ecs.RegisterSystem
+        <
+        system_player_moveRenderPosition,
+        component_player_currentState,
+        component_tilemapPosition,
+        component_Transform
+        >
+        (playerRenderMovementSystem);
+
+    // register sprite animation system
+    auto playerAnimationSystem = std::make_shared<system_player_playAnimation>(ecs);
+    ecs.RegisterSystem
+        <
+        system_player_playAnimation,
+        component_player_currentState,
+        component_Model,
+        component_player_animations
+        >
+        (playerAnimationSystem);
+
+
+    // create player entity
+    Entity playerEntity = ecs.CreateEntity();
+
+    component_Model playerModelData = component_Model{ testSpriteModel, testSpriteShader };
+    ecs.AddComponent<component_Model>(playerEntity, playerModelData);
+
+    component_Transform playerTransformData = { .position{playerSpawnPosX, playerSpawnPosY, playerSpawnPosZ}, .scale{playerScale} };
+    ecs.AddComponent<component_Transform>(playerEntity, playerTransformData);
+
+    component_player_currentState playerStateData;
+    ecs.AddComponent<component_player_currentState>(playerEntity, playerStateData);
+
+    component_tilemapPosition playerTileData = { playerSpawnPosX, playerSpawnPosZ, &world.GetCurrentMap()->GetTilemap(),&world };
+    ecs.AddComponent<component_tilemapPosition>(playerEntity, playerTileData);
+
+    component_player_animations playerAnimationData;
+    ecs.AddComponent<component_player_animations>(playerEntity, playerAnimationData);
+}
+
+void PokemonGameDemo1::SetCameraPos(float cameraFOV)
+{
+    // camera needs to stay:
+    //  - centered on the billboard looking down at 45 degrees
+    //  - at a distance where the sprite exactly 32x32 pixels in the window
+
+    float cameraAngle = 45.0f; // amount camera is angled down at player
+
+    float spriteSize = 32.0f; // in pixels
+
+    // finds the distance at which the sprite is exactly 32x32 pixels in the window
+    float screenScale = playerScale * (static_cast<float>(renderHeight) / spriteSize);
+    float cameraDistance = (screenScale / 2.0f) / std::tan(glm::radians(cameraFOV / 2.0f));
+
+    // centers the camera on the player sprite
+    float yOffset = std::sin(glm::radians(90.0f - cameraAngle)) * cameraDistance;
+    float zOffset = std::cos(glm::radians(90.0f - cameraAngle)) * cameraDistance;
+
+    camera.SetPosition(static_cast<float>(playerSpawnPosX), yOffset, static_cast<float>(playerSpawnPosZ) + zOffset);
+    camera.SetPitchAngle(-cameraAngle);
+}
+
+// this was painful to do by hand...
+// TODO: make a visual map editor
+void PokemonGameDemo1::PlaceMapModels()
+{
+    // load assets
+    std::shared_ptr<Model> testTreeModel = aManager.LoadModel("assets/models/PokemonTree1/PokemonTree1.obj", true);
+    std::shared_ptr<Model> wallModel = aManager.LoadModel("assets/models/PokemonWall1/PokemonWall1.obj", true);
+    std::shared_ptr<Model> constructHouseModel = aManager.LoadModel("assets/models/PokemonBuildingConstruction/PokemonBuildingConstruction.obj", true);
+    std::shared_ptr<Model> brownContainerModel = aManager.LoadModel("assets/models/PokemonContainerBrown/PokemonContainerBrown.obj", true);
+    std::shared_ptr<Model> orangeContainerModel = aManager.LoadModel("assets/models/PokemonContainerOrange/PokemonContainerOrange.obj", true);
+    std::shared_ptr<Model> archModel = aManager.LoadModel("assets/models/PokemonArch/PokemonArch.obj", true);
+    std::shared_ptr<Model> tankModel = aManager.LoadModel("assets/models/PokemonTank1/PokemonTank1.obj", true);
+    std::shared_ptr<Model> bulldozerModel = aManager.LoadModel("assets/models/PokemonBulldozer/PokemonBulldozer.obj", true);
+    std::shared_ptr<Model> beamsModel = aManager.LoadModel("assets/models/PokemonBeams/PokemonBeams.obj", true);
+    std::shared_ptr<Model> lampModel = aManager.LoadModel("assets/models/PokemonLamp1/PokemonLamp1.obj", true);
+    std::shared_ptr<Model> buildingAspertiaModel = aManager.LoadModel("assets/models/PokemonBuildingAspertia1/PokemonBuildingAspertia1.obj", true);
+    std::shared_ptr<Model> buildingBlackCityModel = aManager.LoadModel("assets/models/PokemonBuildingBlackCity1/PokemonBuildingBlackCity1.obj", true);
+    std::shared_ptr<Model> buildingMallModel = aManager.LoadModel("assets/models/PokemonBuildingMall/PokemonBuildingMall.obj", true);
+    std::shared_ptr<Model> buildingRoute41 = aManager.LoadModel("assets/models/PokemonBuildingRoute41/PokemonBuildingRoute41.obj", true);
+    std::shared_ptr<Model> treeBlockModel = aManager.LoadModel("assets/models/PokemonTreeBlock/PokemonTreeBlock.obj", true);
+    std::shared_ptr<Model> treeBlockSmallModel = aManager.LoadModel("assets/models/PokemonTreeBlockSmall/PokemonTreeBlockSmall.obj", true);
+
+    std::shared_ptr<Texture> signTexture = aManager.LoadTexture("assets/Textures/thanks.jpeg", true);
+    std::shared_ptr<Model> signModel = aManager.LoadModel("SignModel", Model::CreateQuad(signTexture));
+
+    std::shared_ptr<Model> twistMountainInteriorModel = aManager.LoadModel("assets/models/PokemonInteriorTwistMountain1/PokemonInteriorTwistMountain1.obj", true);
+
+    // maps
+    GameMap &gameMap = *world.GetMap("Exterior1");
+    GameMap &gameMap2 = *world.GetMap("Interior1");
+
+    // rotations
+    glm::quat rot90Y = glm::angleAxis(glm::radians(90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    glm::quat rotN90Y = glm::angleAxis(glm::radians(-90.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    glm::quat rot45Y = glm::angleAxis(glm::radians(45.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+    glm::quat rotN45X = glm::angleAxis(glm::radians(-45.0f), glm::vec3(1.0f, 0.0f, 0.0f));
+    glm::quat rot180Y = glm::angleAxis(glm::radians(180.0f), glm::vec3(0.0f, 1.0f, 0.0f));
+
+
+    ////////////////////// GameMap 1 //////////////////////
+    // place walls
+    float wallXLineup = 2.43f;
+    float wallXSize = 6.4f;
+
+    // left walls
+    for (int i = 0; i < 3; i++)
+    {
+        component_Transform WallTransformData = { .position{16.05f - (wallXSize * (float)i), -1.0f, 51.0f} , .scale{0.1f} };
+        gameMap.AddMapModel(wallModel, WallTransformData);
+    }
+
+    // middle walls
+    for (int i = 0; i < 10; i++)
+    {
+        component_Transform WallTransformData = { .position{35.0f + wallXLineup + (wallXSize * (float)i), -1.0f, 51.0f} , .scale{0.1f} };
+        gameMap.AddMapModel(wallModel, WallTransformData);
+    }
+    component_Transform WallTransformData2 = { .position{35.0f + wallXLineup * 0.545 + (wallXSize * 10.0f), -1.0f, 51.0f} , .scale{0.063f, 0.1f, 0.1f} };
+    gameMap.AddMapModel(wallModel, WallTransformData2);
+
+    // right walls
+    for (int i = 0; i < 4; i++)
+    {
+        component_Transform WallTransformData = { .position{106.05f + wallXLineup + (wallXSize * (float)i), -1.0f, 51.0f} , .scale{0.1f} };
+        gameMap.AddMapModel(wallModel, WallTransformData);
+    }
+
+    //// construction area
+    component_Transform constructHouseTransformData = { .position{26.4f, -1.0f, 39.3f} , .scale{0.07f} };
+    gameMap.AddMapModel(constructHouseModel, constructHouseTransformData);
+
+    // back containers
+    component_Transform brownContainerTransformData = { .position{22.4f, -1.0f, 34.0f}, .rotation{rot90Y}, .scale{0.11f} };
+    gameMap.AddMapModel(orangeContainerModel, brownContainerTransformData);
+
+    component_Transform brownContainerTransformData2 = { .position{28.8f, -1.0f, 34.0f}, .rotation{rot90Y}, .scale{0.07f} };
+    gameMap.AddMapModel(brownContainerModel, brownContainerTransformData2);
+
+    // right containers
+    component_Transform brownContainerTransformData3 = { .position{35.0f, -1.0f, 36.0f}, .rotation{rot45Y}, .scale{0.07f} };
+    gameMap.AddMapModel(brownContainerModel, brownContainerTransformData3);
+
+    component_Transform brownContainerTransformData4 = { .position{36.0f, -1.0f, 42.2f}, .scale{0.11f} };
+    gameMap.AddMapModel(orangeContainerModel, brownContainerTransformData4);
+
+    // left containers
+    component_Transform brownContainerTransformData5 = { .position{18.1f, -1.0f, 39.2f}, .scale{0.07f} };
+    gameMap.AddMapModel(brownContainerModel, brownContainerTransformData5);
+
+    component_Transform brownContainerTransformData6 = { .position{18.1f, -1.0f, 46.2f}, .scale{0.07f} };
+    gameMap.AddMapModel(brownContainerModel, brownContainerTransformData6);
+
+    // top containers
+    component_Transform brownContainerTransformData7 = { .position{18.1f, 2.4f, 43.2f}, .scale{0.11f} };
+    gameMap.AddMapModel(orangeContainerModel, brownContainerTransformData7);
+
+    component_Transform brownContainerTransformData8 = { .position{28.8f, 2.4f, 34.0f}, .rotation{rot90Y}, .scale{0.07f} };
+    gameMap.AddMapModel(brownContainerModel, brownContainerTransformData8);
+    //
+
+    component_Transform archTransformData = { .position{27.0f, -1.0f, 50.4f}, .rotation{rot90Y}, .scale{0.09f} };
+    gameMap.AddMapModel(archModel, archTransformData);
+
+    component_Transform tankTransformData = { .position{37.0f, -1.0f, 47.5f}, .scale{0.1f} };
+    gameMap.AddMapModel(tankModel, tankTransformData);
+    component_Transform tankTransformData2 = { .position{17.0f, -1.0f, 34.5f}, .scale{0.1f} };
+    gameMap.AddMapModel(tankModel, tankTransformData2);
+
+    component_Transform bulldozerTransformData = { .position{31.5f, -1.0f, 39.0f}, .rotation{rotN90Y}, .scale{0.07f} };
+    gameMap.AddMapModel(bulldozerModel, bulldozerTransformData);
+
+    component_Transform beamsTransformData = { .position{21.8f, -1.0f, 39.0f}, .rotation{rot45Y}, .scale{0.07f} };
+    gameMap.AddMapModel(beamsModel, beamsTransformData);
+
+    //// street
+    component_Transform beamsTransformData2 = { .position{19.0f, -1.0f, 53.5f}, .scale{0.05f} };
+    gameMap.AddMapModel(beamsModel, beamsTransformData2);
+
+    component_Transform beamsTransformData3 = { .position{110.0f, -1.0f, 53.5f}, .scale{0.05f} };
+    gameMap.AddMapModel(beamsModel, beamsTransformData3);
+
+    // street lights
+    for (int i = 0; i < 10; i++)
+    {
+        component_Transform lampTransformData = { .position{35.0f + (i * 10), -1.0f, 55.0f}, .scale{0.07f} };
+        gameMap.AddMapModel(lampModel, lampTransformData);
+    }
+
+    // buildings
+    component_Transform buildingAspertiaTransformData = { .position{43.0f, -1.0f, 44.0f}, .scale{0.15f} };
+    gameMap.AddMapModel(buildingAspertiaModel, buildingAspertiaTransformData);
+
+    component_Transform buildingBlackCityTransformData = { .position{57.0f, -1.0f, 41.5f}, .scale{0.15f} };
+    gameMap.AddMapModel(buildingBlackCityModel, buildingBlackCityTransformData);
+
+    component_Transform buildingMallTransformData = { .position{77.0f, -1.0f, 39.0f}, .scale{0.15f} };
+    gameMap.AddMapModel(buildingMallModel, buildingMallTransformData);
+
+    component_Transform WallTransformData3 = { .position{100.45f, -1.0f, 42.9f}, .scale{0.06f, 0.11f, 0.1f} };
+    gameMap.AddMapModel(wallModel, WallTransformData3);
+
+    component_Transform WallTransformData4 = { .position{99.0f, -1.0f, 37.45f}, .rotation{rotN90Y}, .scale{0.14f, 0.11f, 0.1f} };
+    gameMap.AddMapModel(wallModel, WallTransformData4);
+
+    component_Transform WallTransformData5 = { .position{108.8f, -1.0f, 38.2f}, .rotation{rot90Y}, .scale{0.14f, 0.11f, 0.1f} };
+    gameMap.AddMapModel(wallModel, WallTransformData5);
+
+    component_Transform WallTransformData6 = { .position{103.45f, -2.3f, 42.9f}, .scale{0.03f, 0.11f, 0.1f} };
+    gameMap.AddMapModel(wallModel, WallTransformData6);
+
+    component_Transform WallTransformData7 = { .position{107.25f, -1.0f, 42.9f}, .scale{0.06f, 0.11f, 0.1f} };
+    gameMap.AddMapModel(wallModel, WallTransformData7);
+
+    //// trees
+
+    // back left
+    for (int i = 0; i < 5; i++)
+    {
+        component_Transform treeBlockTransformData = { .position{3.0f, 1.1f, 3.0f + (i * 6.0f)} , .scale{0.1f} };
+        gameMap.AddMapModel(treeBlockModel, treeBlockTransformData);
+    }
+
+    // left
+    for (int i = 0; i < 3; i++)
+    {
+        component_Transform treeBlockSmallTransformData = { .position{3.0f, 1.1f, 33.0f + (i * 6.0f)} , .scale{0.1f} };
+        gameMap.AddMapModel(treeBlockSmallModel, treeBlockSmallTransformData);
+    }
+
+    component_Transform treeBlockSmallTransformData = { .position{37.0f, 1.1f, 33.0f} , .scale{0.1f} };
+    gameMap.AddMapModel(treeBlockSmallModel, treeBlockSmallTransformData);
+
+    component_Transform treeBlockTransformData = { .position{85.0f, 1.1f, 30.0f}, .rotation{rot90Y}, .scale{0.1f} };
+    gameMap.AddMapModel(treeBlockModel, treeBlockTransformData);
+
+    for (int i = 0; i < 2; i++)
+    {
+        component_Transform treeBlockTransformData = { .position{91.5f + (i * 6.0f), 1.1f, 47.0f}, .rotation{rot90Y}, .scale{0.1f} };
+        gameMap.AddMapModel(treeBlockModel, treeBlockTransformData);
+    }
+
+    for (int i = 0; i < 4; i++)
+    {
+        component_Transform treeBlockTransformData = { .position{114.0f + (i * 6.0f), 1.1f, 47.0f}, .rotation{rot90Y}, .scale{0.1f} };
+        gameMap.AddMapModel(treeBlockModel, treeBlockTransformData);
+    }
+
+    //// sign
+    component_Transform signTransformData = { .position{104.1f, 3.0f, 20.9f}, .rotation{rotN45X}, .scale{10.0f} };
+    gameMap.AddMapModel(signModel, signTransformData);
+
+    ////////////////////// GameMap 2 //////////////////////
+    component_Transform twistTransformData = { .position{8.0f, -0.7f, 7.5f}, .scale{0.06f} };
+    gameMap2.AddMapModel(twistMountainInteriorModel, twistTransformData);
 }

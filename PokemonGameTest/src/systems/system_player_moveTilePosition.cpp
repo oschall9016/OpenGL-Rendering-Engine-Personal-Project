@@ -36,7 +36,7 @@ void system_player_moveTilePosition::Update(double dt)
 		auto& tileZ = tilemapPosition->currentZ;
 		auto& tileY = tilemapPosition->currentY;
 
-		float stepSize = 1.0f;
+		int stepSize = 1;
 
 		// we are in a warp tile, step off it
 		if (currentState->warping)
@@ -46,7 +46,7 @@ void system_player_moveTilePosition::Update(double dt)
 		}
 
 		// we stepped on a warp tile, warp to new position
-		if (tilemapPosition->currentTileMap->GetTile(tileX, tileZ).signature & Tile_Type::WARP)
+		if (tilemapPosition->currentTileMap->GetTile(tileX, tileZ)->signature & Tile_Type::WARP)
 		{
 			EnterWarp(currentState, tilemapPosition);
 			continue;
@@ -104,11 +104,6 @@ void system_player_moveTilePosition::Update(double dt)
 
 		// request has been processed
 		currentState->moveRequest = false;
-		
-		// debug
-		//std::cout << "\n";
-		//std::cout << "[ " << tilemapPosition->currentX << " , " << tilemapPosition->currentZ << " ]";
-		//std::cout << "\n";
 	}
 }
 
@@ -121,26 +116,27 @@ void system_player_moveTilePosition::EnterWarp(component_player_currentState* cu
 	auto& tileZ = tilemapPosition->currentZ;
 
 	// get tile's warp index
-	auto& warpIndex = tilemapPosition->currentTileMap->GetTile(tileX, tileZ).warpIndex;
+	auto& warpIndex = tilemapPosition->currentTileMap->GetTile(tileX, tileZ)->warpIndex;
 
 	// get warp struct from list
-	auto& warp = tilemapPosition->currentTileMap->mapWarps[warpIndex];
+	//auto& warp = tilemapPosition->currentTileMap->mapWarps[warpIndex];
+	auto warp = tilemapPosition->gameWorld->GetWarp(warpIndex);
 
 	// swap current position to other side of warp
 	warp->currentIndex = 1 - warp->currentIndex;
 
 	// update currentMap
-	tilemapPosition->gameWorld->currentMap = warp->destinations[warp->currentIndex].gameMap;
+	tilemapPosition->gameWorld->SetCurrentMap(warp->destinations[warp->currentIndex].gameMap->GetMapName());
 
 	// update tilemap
-	tilemapPosition->currentTileMap = &tilemapPosition->gameWorld->currentMap->GetTilemap();
+	tilemapPosition->currentTileMap = &tilemapPosition->gameWorld->GetCurrentMap()->GetTilemap();
 
 	// update character position
 	tileX = warp->destinations[warp->currentIndex].x;
 	tileZ = warp->destinations[warp->currentIndex].z;
 }
 
-void system_player_moveTilePosition::ExitWarp(component_player_currentState* currentState, component_tilemapPosition* tilemapPosition, float stepSize)
+void system_player_moveTilePosition::ExitWarp(component_player_currentState* currentState, component_tilemapPosition* tilemapPosition, int stepSize)
 {
 	auto& tileX = tilemapPosition->currentX;
 	auto& tileZ = tilemapPosition->currentZ;
@@ -149,10 +145,11 @@ void system_player_moveTilePosition::ExitWarp(component_player_currentState* cur
 	auto& inputDirection = currentState->currentDirection;
 
 	// get tile's warp index
-	auto& warpIndex = tilemapPosition->currentTileMap->GetTile(tileX, tileZ).warpIndex;
+	auto& warpIndex = tilemapPosition->currentTileMap->GetTile(tileX, tileZ)->warpIndex;
 
 	// get warp struct from list
-	auto& warp = tilemapPosition->currentTileMap->mapWarps[warpIndex];
+	//auto& warp = tilemapPosition->currentTileMap->mapWarps[warpIndex];
+	auto warp = tilemapPosition->gameWorld->GetWarp(warpIndex);
 
 	// move one step in the exit direction
 	// NOTE: currently bypasses collision detection
@@ -184,19 +181,19 @@ void system_player_moveTilePosition::ExitWarp(component_player_currentState* cur
 	currentState->warping = false;
 }
 
-bool system_player_moveTilePosition::CheckCollision(component_tilemapPosition* tilemapPosition, float x, float z)
+bool system_player_moveTilePosition::CheckCollision(component_tilemapPosition* tilemapPosition, int x, int z)
 {
 
-	float mapXSize = (float)tilemapPosition->currentTileMap->mapXSize;
-	float mapZSize = (float)tilemapPosition->currentTileMap->mapZSize;
+	int mapXSize = tilemapPosition->currentTileMap->GetMapXSize();
+	int mapZSize = tilemapPosition->currentTileMap->GetMapZSize();
 
 	if (x < 0 || z < 0 || x >= mapXSize || z >= mapZSize)
 	{
 		return false;
 	}
 
-	Tile currentTile = tilemapPosition->currentTileMap->GetTile(tilemapPosition->currentX, tilemapPosition->currentZ);
-	Tile nextTile = tilemapPosition->currentTileMap->GetTile(x, z);
+	Tile* currentTile = tilemapPosition->currentTileMap->GetTile(tilemapPosition->currentX, tilemapPosition->currentZ);
+	Tile* nextTile = tilemapPosition->currentTileMap->GetTile(x, z);
 
 	float currTileHeight = tilemapPosition->currentTileMap->GetTileHeight(tilemapPosition->currentX, tilemapPosition->currentZ);
 	float nextTileHeight = tilemapPosition->currentTileMap->GetTileHeight(x, z);
@@ -205,9 +202,9 @@ bool system_player_moveTilePosition::CheckCollision(component_tilemapPosition* t
 
 	bool heightDiffIs1 = std::abs(nextTileHeight - currTileHeight) == 1.0f;
 	bool heightDiffUnderPoint5 = std::abs(nextTileHeight - currTileHeight) <= 0.5f;
-	bool bothSlopes = nextTile.signature & Tile_Type::SLOPE && currentTile.signature & Tile_Type::SLOPE;
+	bool bothSlopes = nextTile->signature & Tile_Type::SLOPE && currentTile->signature & Tile_Type::SLOPE;
 
-	if (nextTile.signature & Tile_Type::COLLIDER)
+	if (nextTile->signature & Tile_Type::COLLIDER)
 	{
 		return false;
 	}

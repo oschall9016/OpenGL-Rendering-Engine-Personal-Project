@@ -6,7 +6,7 @@
 #include <iostream>
 #include <cstdint> 
 
-Tilemap::Tilemap(std::vector<Tile> tileMap, float x, float z)
+Tilemap::Tilemap(std::vector<Tile> tileMap, int x, int z)
 {
 	mapTiles = tileMap;
 	mapXSize = x;
@@ -15,7 +15,7 @@ Tilemap::Tilemap(std::vector<Tile> tileMap, float x, float z)
 	heightMap.resize(mapXSize * mapZSize);
 }
 
-Tilemap::Tilemap(float x, float z)
+Tilemap::Tilemap(int x, int z)
 {
 	mapXSize = x;
 	mapZSize = z;
@@ -29,104 +29,45 @@ Tilemap::Tilemap(float x, float z)
 
 	heightMap.resize(mapXSize * mapZSize);
 }
-
-// TODO: check if tile not found 
-Tile& Tilemap::GetTile(float x, float z)
+ 
+Tile* Tilemap::GetTile(int x, int z)
 {
-	return mapTiles[(z * mapXSize) + x];
+	if (x < 0 || z < 0 || x >= mapXSize || z >= mapZSize)
+	{
+		std::cout << "Could Not Get Tile: [" << x << ", " << z << "], Tile Not Found \n";
+		return nullptr;
+	}
+
+	int tileIndex = (z * mapXSize) + x;
+	return &mapTiles[tileIndex];
 }
 
-// TODO: make sure warp index is set when signature is WARP
-void Tilemap::SetTileSignature(float x, float z, uint8_t newSig, uint16_t newWarpIndex)
+void Tilemap::SetSlope(int x, int z, bool removeSlope, Rotate_Direction direction)
 {
-	Tile& tile = mapTiles[(z * mapXSize) + x];
+	int tileIndex = (z * mapXSize) + x;
+	Tile& tile = mapTiles[tileIndex];
 
-	tile.signature = newSig;
-
-	if (newSig & Tile_Type::WARP)
+	if (removeSlope)
 	{
-		tile.warpIndex = newWarpIndex;
-	}
-
-	// cant be walkable and collider at the same time
-	if (newSig & Tile_Type::COLLIDER)
-	{
-		tile.signature &= ~Tile_Type::WALKABLE;
-	}
-	else if (newSig & Tile_Type::WALKABLE)
-	{
-		tile.signature &= ~Tile_Type::COLLIDER;
-	}
-
-}
-
-void Tilemap::SetTileFlag(float x, float z, bool removeFlag, Tile_Type newType, uint16_t newWarpIndex)
-{
-	Tile& tile = mapTiles[(z * mapXSize) + x];
-
-	if (removeFlag)
-	{
-		// make sure the flag is set
-		if (tile.signature & newType) // do i need to do this?
-		{
-			tile.signature &= ~newType;
-		}
-
-		if (newType & Tile_Type::WARP)
-		{
-			tile.warpIndex = NO_WARP;
-		}
+		tile.signature &= ~Tile_Type::SLOPE;
+		slopes.erase(tileIndex);
+		heightMap[tileIndex] -= 0.5f;
 	}
 	else
 	{
-		tile.signature |= newType;
-	}
-
-	if (newType & Tile_Type::WARP)
-	{
-		tile.warpIndex = newWarpIndex;
-	}
-
-	// cant be walkable and collider at the same time
-	if (newType & Tile_Type::COLLIDER)
-	{
-		tile.signature &= ~Tile_Type::WALKABLE;
-	}
-	else if (newType & Tile_Type::WALKABLE)
-	{
-		tile.signature &= ~Tile_Type::COLLIDER;
+		tile.signature |= Tile_Type::SLOPE;
+		slopes.insert({ tileIndex, Slope{ direction } });
+		heightMap[tileIndex] += 0.5f;
 	}
 }
 
-// TODO: removal
-void Tilemap::SetSlope(float x, float z, bool removeSlope, Rotate_Direction direction)
-{
-	float tileIndex = (z * mapXSize) + x;
-	Tile& tile = mapTiles[tileIndex];
-
-	tile.signature |= Tile_Type::SLOPE;
-
-	slopes.insert({ tileIndex, Slope{ direction } });
-
-	heightMap[tileIndex] += 0.5f;
-}
-
-void Tilemap::SetCollider(float x, float z, bool removeCollider)
+void Tilemap::SetCollider(int x, int z, bool removeCollider)
 {
 	Tile& tile = mapTiles[(z * mapXSize) + x];
 
 	if (removeCollider)
 	{
-		// make sure the flag is set
-		if (tile.signature & Tile_Type::COLLIDER) // do i need to do this?
-		{
-			tile.signature &= ~Tile_Type::COLLIDER;
-		}
-
-		if (Tile_Type::COLLIDER & Tile_Type::WARP)
-		{
-			tile.warpIndex = NO_WARP;
-		}
+		tile.signature &= ~Tile_Type::COLLIDER;
 	}
 	else
 	{
@@ -135,20 +76,65 @@ void Tilemap::SetCollider(float x, float z, bool removeCollider)
 
 }
 
-void Tilemap::SetTileHeight(float x, float z, float height)
+void  Tilemap::SetWarp(int x, int z, bool removeWarp, uint16_t warpIndex)
+{
+	int tileIndex = (z * mapXSize) + x;
+	Tile& tile = mapTiles[tileIndex];
+
+	if (removeWarp)
+	{
+		tile.signature &= ~Tile_Type::WARP;
+		tile.warpIndex = NO_WARP;
+	}
+	else
+	{
+		tile.signature |= Tile_Type::WARP;
+		tile.warpIndex = warpIndex;
+	}
+}
+
+void Tilemap::SetTileHeight(int x, int z, float height)
 {
 	heightMap[(z * mapXSize) + x] = height;
 }
 
-void Tilemap::SetTileTextureIndex(float x, float z, float texIndex)
+void Tilemap::SetTileTextureIndex(int x, int z, float texIndex)
 {
-	float tileIndex = (z * mapXSize) + x;
+	int tileIndex = (z * mapXSize) + x;
 	Tile& tile = mapTiles[tileIndex];
 
 	tile.textureIndex = texIndex;
 }
 
-float Tilemap::GetTileHeight(float x, float z)
+float Tilemap::GetTileHeight(int x, int z)
 {
 	return heightMap[(z * mapXSize) + x];
+}
+
+int Tilemap::GetMapXSize()
+{
+	return mapXSize;
+}
+
+int Tilemap::GetMapZSize()
+{
+	return mapZSize;
+}
+
+const Slope* Tilemap::GetSlope(int index)
+{
+	auto slopePair = slopes.find(index);
+
+	if (slopePair == slopes.end())
+	{
+		std::cout << "Cannot Get Slope At Tile Index: " << index << ", Slope Does Not Exist\n";
+		return nullptr;
+	}
+
+	return &slopePair->second;
+}
+
+size_t Tilemap::GetSlopeListSize()
+{
+	return slopes.size();
 }
