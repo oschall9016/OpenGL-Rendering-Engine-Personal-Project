@@ -97,6 +97,7 @@ StyleCopReport.xml
 *.pidb
 *.svclog
 *.scc
+!assets/models/**
 
 # Chutzpah Test files
 _Chutzpah*
