@@ -137,9 +137,6 @@
     <ClInclude Include="include\world\Slope.h">
       <Filter>Header Files\World</Filter>
     </ClInclude>
-    <ClInclude Include="assets\shaders\TileTextureMap.h">
-      <Filter>Header Files\World</Filter>
-    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <None Include="assets\shaders\BasicBackpackFragment.fs">

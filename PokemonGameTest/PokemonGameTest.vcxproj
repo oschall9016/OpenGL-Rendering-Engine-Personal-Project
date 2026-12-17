@@ -168,7 +168,6 @@
     <ClCompile Include="src\world\Tilemap.cpp" />
   </ItemGroup>
   <ItemGroup>
-    <ClInclude Include="assets\shaders\TileTextureMap.h" />
     <ClInclude Include="include\animations\OverworldSpriteMovementAnimation.h" />
     <ClInclude Include="include\animations\SpriteAnimation.h" />
     <ClInclude Include="include\components\component_Model.h" />
