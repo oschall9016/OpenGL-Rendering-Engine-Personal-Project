@@ -124,7 +124,7 @@ Tilemap& GameMap::GetTilemap()
 	return tilemap;
 }
 
-std::string& GameMap::GetMapName()
+const std::string& GameMap::GetMapName() const
 {
 	return mapName;
 }
@@ -136,7 +136,7 @@ void GameMap::InitInstancedMapData()
 	int mapXSize = tilemap.GetMapXSize();
 	int mapZSize = tilemap.GetMapZSize();
 
-	int mapSize = mapXSize * mapZSize; //TODO: make this a part of tilemap
+	int mapSize = mapXSize * mapZSize;
 
 	tileModelMats.resize(mapSize);
 	tileTextureIds.resize(mapSize);
@@ -285,7 +285,7 @@ void GameMap::SetSlope(int x, int z, bool removeSlope, Rotate_Direction directio
 	createPosTexBuffer(slopeModelMatVBO,slopeTextureVBO,slopeModelMats,slopeTextureIds);
 }
 
-void GameMap::DrawGameMap(Renderer& renderer, Camera& camera)
+void GameMap::DrawGameMap(Renderer& renderer, Camera& camera) const
 {
 	int mapXSize = tilemap.GetMapXSize();
 	int mapZSize = tilemap.GetMapZSize();
@@ -336,7 +336,7 @@ void GameMap::DrawGameMap(Renderer& renderer, Camera& camera)
 	glDisable(GL_BLEND);
 }
 
-glm::mat4 GameMap::createTileModelMat(int x, int z, float height)
+glm::mat4 GameMap::createTileModelMat(int x, int z, float height) const
 {
 	auto* tile = tilemap.GetTile(x, z);
 
@@ -361,7 +361,7 @@ glm::mat4 GameMap::createTileModelMat(int x, int z, float height)
 	return modelMat;
 }
 
-glm::mat4 GameMap::createSlopeModelMat(int x, int z, float height)
+glm::mat4 GameMap::createSlopeModelMat(int x, int z, float height) const
 {
 	float xFloat = static_cast<float>(x);
 	float zFloat = static_cast<float>(z);

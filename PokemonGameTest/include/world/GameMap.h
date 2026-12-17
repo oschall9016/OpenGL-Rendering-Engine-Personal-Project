@@ -24,24 +24,23 @@ public:
 	GameMap(std::string mapName, Tilemap tilemap, std::shared_ptr<Texture> tileSheet, std::string mapPath);
 	~GameMap();
 
-	void ReadMapFromFile(std::string mapPath);
-
-	void InitInstancedMapData();
-
 	Tilemap& GetTilemap();
-	std::string& GetMapName();
+	const std::string& GetMapName() const;  
 
 	void SetTileHeight(int x, int z, float height);
 	void SetSlope(int x, int z, bool removeSlope, Rotate_Direction direction = Rotate_Direction::UP);
 
-	void DrawGameMap(Renderer& renderer, Camera& camera);
+	void DrawGameMap(Renderer& renderer, Camera& camera) const;
 
 	void AddMapModel(std::shared_ptr<Model> model, component_Transform transform);
 
 private:
 
-	glm::mat4 createTileModelMat(int x, int z, float height);
-	glm::mat4 createSlopeModelMat(int x, int z, float height);
+	void ReadMapFromFile(std::string mapPath);
+	void InitInstancedMapData();
+
+	glm::mat4 createTileModelMat(int x, int z, float height) const;
+	glm::mat4 createSlopeModelMat(int x, int z, float height) const;
 
 	void createPosTexBuffer(unsigned int& posVBO, unsigned int& texVBO, std::vector<glm::mat4>& posMats, std::vector<float>& texIDs);
 

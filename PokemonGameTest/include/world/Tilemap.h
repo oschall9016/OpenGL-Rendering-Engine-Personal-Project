@@ -27,7 +27,7 @@ public:
 	int GetMapXSize() const;
 	int GetMapZSize() const;
 
-	const Slope* GetSlope(int index);
+	const Slope* GetSlope(int index) const;
 	size_t GetSlopeListSize() const;
 	
 private:

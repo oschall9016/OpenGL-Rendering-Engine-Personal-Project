@@ -121,7 +121,7 @@ int Tilemap::GetMapZSize() const
 	return mapZSize;
 }
 
-const Slope* Tilemap::GetSlope(int index)
+const Slope* Tilemap::GetSlope(int index) const
 {
 	auto slopePair = slopes.find(index);
 
