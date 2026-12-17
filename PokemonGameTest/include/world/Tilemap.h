@@ -13,8 +13,8 @@ public:
 	Tilemap(std::vector<Tile> mapTiles, int x, int z);
 	Tilemap(int x, int z);
 
-	Tile* GetTile(int x, int z);
-	float GetTileHeight(int x, int z);
+	const Tile* GetTile(int x, int z) const;
+	float GetTileHeight(int x, int z) const;
 
 	void SetTileHeight(int x, int z, float height);
 
@@ -24,11 +24,11 @@ public:
 	void SetCollider(int x, int z, bool removeCollider);
 	void SetWarp(int x, int z, bool removeWarp, uint16_t warpIndex);
 
-	int GetMapXSize();
-	int GetMapZSize();
+	int GetMapXSize() const;
+	int GetMapZSize() const;
 
 	const Slope* GetSlope(int index);
-	size_t GetSlopeListSize();
+	size_t GetSlopeListSize() const;
 	
 private:
 	int mapXSize, mapZSize;

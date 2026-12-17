@@ -192,8 +192,8 @@ bool system_player_moveTilePosition::CheckCollision(component_tilemapPosition* t
 		return false;
 	}
 
-	Tile* currentTile = tilemapPosition->currentTileMap->GetTile(tilemapPosition->currentX, tilemapPosition->currentZ);
-	Tile* nextTile = tilemapPosition->currentTileMap->GetTile(x, z);
+	const Tile* currentTile = tilemapPosition->currentTileMap->GetTile(tilemapPosition->currentX, tilemapPosition->currentZ);
+	const Tile* nextTile = tilemapPosition->currentTileMap->GetTile(x, z);
 
 	float currTileHeight = tilemapPosition->currentTileMap->GetTileHeight(tilemapPosition->currentX, tilemapPosition->currentZ);
 	float nextTileHeight = tilemapPosition->currentTileMap->GetTileHeight(x, z);

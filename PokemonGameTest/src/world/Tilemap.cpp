@@ -30,7 +30,7 @@ Tilemap::Tilemap(int x, int z)
 	heightMap.resize(mapXSize * mapZSize);
 }
  
-Tile* Tilemap::GetTile(int x, int z)
+const Tile* Tilemap::GetTile(int x, int z) const
 {
 	if (x < 0 || z < 0 || x >= mapXSize || z >= mapZSize)
 	{
@@ -106,17 +106,17 @@ void Tilemap::SetTileTextureIndex(int x, int z, float texIndex)
 	tile.textureIndex = texIndex;
 }
 
-float Tilemap::GetTileHeight(int x, int z)
+float Tilemap::GetTileHeight(int x, int z) const
 {
 	return heightMap[(z * mapXSize) + x];
 }
 
-int Tilemap::GetMapXSize()
+int Tilemap::GetMapXSize() const
 {
 	return mapXSize;
 }
 
-int Tilemap::GetMapZSize()
+int Tilemap::GetMapZSize() const
 {
 	return mapZSize;
 }
@@ -134,7 +134,7 @@ const Slope* Tilemap::GetSlope(int index)
 	return &slopePair->second;
 }
 
-size_t Tilemap::GetSlopeListSize()
+size_t Tilemap::GetSlopeListSize() const
 {
 	return slopes.size();
 }
